@@ -1,15 +1,18 @@
 FROM debian:bookworm-slim AS driver_dl
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG CNIJFILTER2_URL=https://gdlp01.c-wss.com/gds/0/0100012300/02/cnijfilter2-6.80-1-deb.tar.gz
+ARG CNIJFILTER2_URL=https://gdlp01.c-wss.com/gds/7/0100012817/01/cnijfilter2-6.90-1-deb.tar.gz
+# bump together with the URL: build fails if Canon's file ever changes
+ARG CNIJFILTER2_SHA256=d52490da9e6eeac84f9cda9cc6757254e5101d6c640f933ff041679a28ca0802
 
 RUN apt update &&\
     apt install -y wget &&\
     rm -rf /var/lib/apt/lists/* &&\
     mkdir /tmp/drivers
 
-# Download and extract cnijfilter2 package
+# Download, verify and extract cnijfilter2 package
 RUN wget -q -O /tmp/cnijfilter2.deb.tar.gz "${CNIJFILTER2_URL}" &&\
+    echo "${CNIJFILTER2_SHA256}  /tmp/cnijfilter2.deb.tar.gz" | sha256sum -c - &&\
     tar -xvf /tmp/cnijfilter2.deb.tar.gz -C /tmp &&\
     for i in $(find /tmp/cnijfilter2-* -name "*.deb"); do \
         file=$(basename "$i" | sed -E 's/(cnijfilter2)_[0-9.]+-[0-9]+(_.*\.deb)/\1\2/'); \

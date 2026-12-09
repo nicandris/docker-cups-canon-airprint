@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - master
-    tags:
-      - "*"
   pull_request:
   # weekly rebuild: picks up Debian security fixes with no code change
   schedule:
@@ -89,14 +87,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # master push / weekly rebuild -> latest + sha-<short>; git tag push -> <tag>; PR -> sha only
+      # master push / weekly rebuild -> latest + sha-<short>; PR -> sha only (release job adds <version>)
       - name: Image tags
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=ref,event=tag
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
 
@@ -107,3 +104,40 @@ jobs:
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf '${{ env.IMAGE }}@sha256:%s ' *)
+
+  # Merge to master -> tag + GitHub release + :<version> image, when CHANGELOG.md's top
+  # "## X.Y.Z" is not released yet; notes are that section. A merge without a new section
+  # (or the weekly rebuild) only refreshes :latest.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: merge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(awk '/^## [0-9]/{print $2; exit}' CHANGELOG.md)
+          [ -n "$v" ] || { echo "::error::no '## X.Y.Z' section in CHANGELOG.md"; exit 1; }
+          if gh release view "$v" >/dev/null 2>&1; then
+            echo "$v is already released - nothing to do."; exit 0
+          fi
+          awk -v v="$v" '$0=="## "v{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
+          # the image the merge job just pushed as :sha-<short>
+          docker buildx imagetools create -t "$IMAGE:$v" "$IMAGE:sha-${GITHUB_SHA::7}"
+          gh release create "$v" --target "$GITHUB_SHA" --title "$v" --notes-file notes.md

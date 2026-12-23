@@ -33,6 +33,8 @@ def send_webhook(webhook_url: str, printer_name: str):
     webhook_port = parsed_url.port or (443 if parsed_url.scheme == "https" else 80)
 
     webhook_path = parsed_url.path
+    if parsed_url.query:
+        webhook_path += f"?{parsed_url.query}"
 
     if webhook_scheme == "https":
         conn = http.client.HTTPSConnection(webhook_host, webhook_port)
@@ -64,7 +66,7 @@ def is_printer_available(printer_host: str, port: int = 631) -> bool:
     try:
         with socket.create_connection((printer_host, port), timeout=5):
             return True
-    except (socket.timeout, ConnectionRefusedError):
+    except OSError:  # off is "no route to host" or a DNS error, not only refused/timeout
         return False
 
 

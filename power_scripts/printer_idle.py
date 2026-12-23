@@ -65,7 +65,7 @@ class PrinterIdle:
             printer_uri: str = job_attrs.get("job-printer-uri")
             job_time: str = job_attrs.get("time-at-completed")
 
-            if printer_uri.endswith(self.printer_name) and job_time is not None:
+            if printer_uri.endswith(f"/{self.printer_name}") and job_time is not None:
                 return datetime.fromtimestamp(job_time)
         return None
 
@@ -167,7 +167,6 @@ def main():
         state_path = Path(f"/run/printer_idle_{printer_name.lower()}.state")
         last_state = state_path.read_text().strip() if state_path.exists() else None
         current_state = "idle" if printer.is_idle else "active"
-        state_path.write_text(current_state)
 
         idle_time = 0
         last_job_time = printer.last_job_time
@@ -198,7 +197,8 @@ def main():
         else:
             if webhook_url is None:
                 log.warning("Skipping webhook - PRINTER_IDLE_WEBHOOK_URL unset.")
-                return
+                state_path.write_text(current_state)
+                continue
 
             if state_changed:
                 log.debug("Printer state has changed from %s to %s", last_state, current_state)
@@ -224,11 +224,13 @@ def main():
             )
             if webhook_response is None:
                 log.error("Webhook request failed.")
-                return
+                continue
             elif webhook_response.status != 200:
                 log.error("Webhook responded with status %s", webhook_response.status)
-                return
+                continue
             log.debug("Webhook sent successfully")
+            # only now: a state that was not delivered is sent again next time
+            state_path.write_text(current_state)
 
 
 if __name__ == "__main__":

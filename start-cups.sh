@@ -27,14 +27,14 @@ PRE_INIT_HOOK=${PRE_INIT_HOOK:="/root/pre-init-script.sh"}
 
 ### check for valid input
 if printf '%s' "${CUPS_ADMIN_PASSWORD}" | LC_ALL=C grep -q '[^ -~]\+'; then
-  RETURN=1; REASON="CUPS password contain illegal non-ASCII characters, aborting!"; exit;
+  echo "CUPS password contains illegal non-ASCII characters, aborting!" >&2; exit 1
 fi
 
 ### create admin user if it does not exist
-if [ $(grep -ci ${CUPS_ADMIN_USER} /etc/shadow) -eq 0 ]; then
+if ! id "${CUPS_ADMIN_USER}" > /dev/null 2>&1; then
   echo "-->  Creating CUPS admin user '${CUPS_ADMIN_USER}'..."
-  useradd ${CUPS_ADMIN_USER} --system -g lpadmin --no-create-home --password $(mkpasswd ${CUPS_ADMIN_PASSWORD})
-  if [[ ${?} -ne 0 ]]; then RETURN=${?}; REASON="Failed to set password ${CUPS_ADMIN_PASSWORD} for user root, aborting!"; exit; fi
+  # password over stdin: as an argument, a space made the second word the salt
+  useradd "${CUPS_ADMIN_USER}" --system -g lpadmin --no-create-home --password "$(printf '%s' "${CUPS_ADMIN_PASSWORD}" | mkpasswd -s)"
 fi
 
 ### prepare cups configuration: log everything to stdout/stderr
@@ -161,4 +161,5 @@ EOF
 ) &
 
 ### Start CUPS instance ###
-/usr/sbin/cupsd -f
+# exec: cupsd gets docker's SIGTERM and shuts down cleanly instead of being killed
+exec /usr/sbin/cupsd -f

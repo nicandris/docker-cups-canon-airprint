@@ -8,6 +8,17 @@ as does the weekly rebuild for Debian security fixes.
 Versions up to 0.3.5 are upstream's, see
 [tigattack/docker-cups-canon-airprint](https://github.com/tigattack/docker-cups-canon-airprint/tags).
 
+## 0.4.1
+
+- A `CUPS_ADMIN_PASSWORD` containing a space no longer crashes the start; a non-ASCII one now
+  says why it aborts. An admin user name that merely matched part of `/etc/shadow` is created.
+- The admin password is no longer written to the container log.
+- `docker stop` shuts cupsd down cleanly instead of killing it after 10s.
+- A failed `cupsctl` or `lpadmin` step no longer runs the opposite setting or skips the rest.
+- AirPrint services are published at start, and a raw queue no longer breaks generating them.
+- Power scripts: a failed idle webhook is retried; a powered-off printer no longer crashes the
+  power-on hook; the power-on webhook keeps its query string.
+
 ## 0.4.0
 
 First fork release, on top of upstream 0.3.5.

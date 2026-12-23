@@ -2,8 +2,8 @@
 
 > [!IMPORTANT]
 > **Exact fork of [tigattack/docker-cups-canon-airprint](https://github.com/tigattack/docker-cups-canon-airprint)
-> with updated libraries.** Upstream stopped building in March 2025. Nothing here changes how
-> the image behaves; the only differences are:
+> with updated libraries.** Upstream stopped building in March 2025. The differences are bug
+> fixes (see [CHANGELOG.md](CHANGELOG.md)) and:
 > - the base is pinned to `debian:bookworm-slim` (what upstream's `stable-slim` resolved to when
 >   it last built; `trixie` renames several packages this Dockerfile installs) and `apt upgrade`
 >   runs at build time, so every build ships current Debian security fixes;

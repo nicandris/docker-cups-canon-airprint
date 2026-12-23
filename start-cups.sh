@@ -128,13 +128,15 @@ echo "Wrote PRINTER_POWERON_HOST to secrets file."
 ### configure CUPS (background subshell, wait till cups http is running...)
 echo -e "\n-->  Configuring CUPS..."
 (
+set +e # one failed setting must not skip the ones after it, or the printers
 until cupsctl -h localhost:631 --share-printers > /dev/null 2>&1; do echo -n "."; sleep 1; done;
 until cupsctl --debug-logging > /dev/null 2>&1; do echo -n "."; sleep 1; done;
 echo -e "\n-->  CUPS ready"
-[ "yes" = "${CUPS_ENV_DEBUG}" ] && cupsctl --debug-logging || cupsctl --no-debug-logging
-[ "yes" = "${CUPS_REMOTE_ADMIN}" ] && cupsctl --remote-admin --remote-any || cupsctl --no-remote-admin
-[ "yes" = "${CUPS_SHARE_PRINTERS}" ] && cupsctl --share-printers || cupsctl --no-share-printers
-[ "yes" = "${CUPS_WEBINTERFACE}" ] && cupsctl WebInterface=yes || cupsctl WebInterface=No
+# if/else, not && ||: a failed "enable" must not run the "disable"
+if [ "yes" = "${CUPS_ENV_DEBUG}" ]; then cupsctl --debug-logging; else cupsctl --no-debug-logging; fi
+if [ "yes" = "${CUPS_REMOTE_ADMIN}" ]; then cupsctl --remote-admin --remote-any; else cupsctl --no-remote-admin; fi
+if [ "yes" = "${CUPS_SHARE_PRINTERS}" ]; then cupsctl --share-printers; else cupsctl --no-share-printers; fi
+if [ "yes" = "${CUPS_WEBINTERFACE}" ]; then cupsctl WebInterface=yes; else cupsctl WebInterface=No; fi
 cupsctl ServerName=${CUPS_HOSTNAME}
 cupsctl LogLevel=${CUPS_LOGLEVEL}
 cupsctl AccessLogLevel=${CUPS_ACCESS_LOGLEVEL}
@@ -142,7 +144,7 @@ cupsctl AccessLogLevel=${CUPS_ACCESS_LOGLEVEL}
 echo -e "\n-->  Adding printers"
 for v in $(set |grep ^CUPS_LPADMIN_PRINTER |sed -e 's/^\(CUPS_LPADMIN_PRINTER[^=]*\).*/\1/' |sort |tr '\n' ' '); do
   echo "$v = $(eval echo "\$$v")"
-  eval $(eval echo "\$$v")
+  eval "${!v}" || echo "ERROR: $v failed" >&2
 done
 echo -e "\n-->  CUPS configured"
 ) &

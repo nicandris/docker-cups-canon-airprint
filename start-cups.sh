@@ -146,6 +146,8 @@ for v in $(set |grep ^CUPS_LPADMIN_PRINTER |sed -e 's/^\(CUPS_LPADMIN_PRINTER[^=
   echo "$v = $(eval echo "\$$v")"
   eval "${!v}" || echo "ERROR: $v failed" >&2
 done
+# the watch only reacts to changes: publish the printers already there
+if [ -f /etc/cups/printers.conf ]; then touch /etc/cups/printers.conf; fi
 echo -e "\n-->  CUPS configured"
 ) &
 

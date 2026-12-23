@@ -222,7 +222,7 @@ class AirPrintGenerate(object):
 
                 # duplex supported if any of the strings in the list attrs["sides-supported"] starts with 'two-sided'
                 duplex_supported = any(
-                    [s for s in attrs["sides-supported"] if s.startswith("two-sided")]
+                    [s for s in attrs.get("sides-supported", []) if s.startswith("two-sided")]
                 )
                 duplex = Element("txt-record")
                 duplex.text = "Duplex=%s" % ("T" if duplex_supported else "F")
@@ -232,7 +232,7 @@ class AirPrintGenerate(object):
                 fmts = []
                 defer = []
 
-                for a in attrs["document-format-supported"]:
+                for a in attrs.get("document-format-supported", []):
                     if a in DOCUMENT_TYPES:
                         if DOCUMENT_TYPES[a]:
                             fmts.append(a)

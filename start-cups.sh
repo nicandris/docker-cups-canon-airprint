@@ -27,14 +27,14 @@ PRE_INIT_HOOK=${PRE_INIT_HOOK:="/root/pre-init-script.sh"}
 
 ### check for valid input
 if printf '%s' "${CUPS_ADMIN_PASSWORD}" | LC_ALL=C grep -q '[^ -~]\+'; then
-  RETURN=1; REASON="CUPS password contain illegal non-ASCII characters, aborting!"; exit;
+  echo "CUPS password contains illegal non-ASCII characters, aborting!" >&2; exit 1
 fi
 
 ### create admin user if it does not exist
-if [ $(grep -ci ${CUPS_ADMIN_USER} /etc/shadow) -eq 0 ]; then
+if ! id "${CUPS_ADMIN_USER}" > /dev/null 2>&1; then
   echo "-->  Creating CUPS admin user '${CUPS_ADMIN_USER}'..."
-  useradd ${CUPS_ADMIN_USER} --system -g lpadmin --no-create-home --password $(mkpasswd ${CUPS_ADMIN_PASSWORD})
-  if [[ ${?} -ne 0 ]]; then RETURN=${?}; REASON="Failed to set password ${CUPS_ADMIN_PASSWORD} for user root, aborting!"; exit; fi
+  # password over stdin: as an argument, a space made the second word the salt
+  useradd "${CUPS_ADMIN_USER}" --system -g lpadmin --no-create-home --password "$(printf '%s' "${CUPS_ADMIN_PASSWORD}" | mkpasswd -s)"
 fi
 
 ### prepare cups configuration: log everything to stdout/stderr
@@ -128,13 +128,15 @@ echo "Wrote PRINTER_POWERON_HOST to secrets file."
 ### configure CUPS (background subshell, wait till cups http is running...)
 echo -e "\n-->  Configuring CUPS..."
 (
+set +e # one failed setting must not skip the ones after it, or the printers
 until cupsctl -h localhost:631 --share-printers > /dev/null 2>&1; do echo -n "."; sleep 1; done;
 until cupsctl --debug-logging > /dev/null 2>&1; do echo -n "."; sleep 1; done;
 echo -e "\n-->  CUPS ready"
-[ "yes" = "${CUPS_ENV_DEBUG}" ] && cupsctl --debug-logging || cupsctl --no-debug-logging
-[ "yes" = "${CUPS_REMOTE_ADMIN}" ] && cupsctl --remote-admin --remote-any || cupsctl --no-remote-admin
-[ "yes" = "${CUPS_SHARE_PRINTERS}" ] && cupsctl --share-printers || cupsctl --no-share-printers
-[ "yes" = "${CUPS_WEBINTERFACE}" ] && cupsctl WebInterface=yes || cupsctl WebInterface=No
+# if/else, not && ||: a failed "enable" must not run the "disable"
+if [ "yes" = "${CUPS_ENV_DEBUG}" ]; then cupsctl --debug-logging; else cupsctl --no-debug-logging; fi
+if [ "yes" = "${CUPS_REMOTE_ADMIN}" ]; then cupsctl --remote-admin --remote-any; else cupsctl --no-remote-admin; fi
+if [ "yes" = "${CUPS_SHARE_PRINTERS}" ]; then cupsctl --share-printers; else cupsctl --no-share-printers; fi
+if [ "yes" = "${CUPS_WEBINTERFACE}" ]; then cupsctl WebInterface=yes; else cupsctl WebInterface=No; fi
 cupsctl ServerName=${CUPS_HOSTNAME}
 cupsctl LogLevel=${CUPS_LOGLEVEL}
 cupsctl AccessLogLevel=${CUPS_ACCESS_LOGLEVEL}
@@ -142,8 +144,11 @@ cupsctl AccessLogLevel=${CUPS_ACCESS_LOGLEVEL}
 echo -e "\n-->  Adding printers"
 for v in $(set |grep ^CUPS_LPADMIN_PRINTER |sed -e 's/^\(CUPS_LPADMIN_PRINTER[^=]*\).*/\1/' |sort |tr '\n' ' '); do
   echo "$v = $(eval echo "\$$v")"
-  eval $(eval echo "\$$v")
+  # a multi-line value is one command
+  eval "${!v//$'\n'/ }" || echo "ERROR: $v failed" >&2
 done
+# the watch only reacts to changes: publish the printers already there
+if [ -f /etc/cups/printers.conf ]; then touch /etc/cups/printers.conf; fi
 echo -e "\n-->  CUPS configured"
 ) &
 
@@ -154,11 +159,12 @@ The CUPS instance is now ready for use!
 The web interface is available here:
 URL:       http://${CUPS_IP}:631/ or http://${CUPS_HOSTNAME}:631/
 Username:  ${CUPS_ADMIN_USER}
-Password:  ${CUPS_ADMIN_PASSWORD}
+Password:  the value of CUPS_ADMIN_PASSWORD
 
 ===========================================================
 EOF
 ) &
 
 ### Start CUPS instance ###
-/usr/sbin/cupsd -f
+# exec: cupsd gets docker's SIGTERM and shuts down cleanly instead of being killed
+exec /usr/sbin/cupsd -f

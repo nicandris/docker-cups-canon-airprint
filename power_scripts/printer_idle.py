@@ -225,7 +225,7 @@ def main():
             if webhook_response is None:
                 log.error("Webhook request failed.")
                 continue
-            elif webhook_response.status != 200:
+            elif not 200 <= webhook_response.status < 300:
                 log.error("Webhook responded with status %s", webhook_response.status)
                 continue
             log.debug("Webhook sent successfully")

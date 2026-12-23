@@ -144,7 +144,8 @@ cupsctl AccessLogLevel=${CUPS_ACCESS_LOGLEVEL}
 echo -e "\n-->  Adding printers"
 for v in $(set |grep ^CUPS_LPADMIN_PRINTER |sed -e 's/^\(CUPS_LPADMIN_PRINTER[^=]*\).*/\1/' |sort |tr '\n' ' '); do
   echo "$v = $(eval echo "\$$v")"
-  eval "${!v}" || echo "ERROR: $v failed" >&2
+  # a multi-line value is one command
+  eval "${!v//$'\n'/ }" || echo "ERROR: $v failed" >&2
 done
 # the watch only reacts to changes: publish the printers already there
 if [ -f /etc/cups/printers.conf ]; then touch /etc/cups/printers.conf; fi

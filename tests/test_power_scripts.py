@@ -55,7 +55,7 @@ class IdleTest(unittest.TestCase):
                 mock.patch.dict("os.environ", PRINTER_IDLE_PRINTERS="HP,MyHP", PRINTER_IDLE_WEBHOOK_URL="http://x"):
             printer_idle.main()
             self.assertEqual(sent, ["HP", "MyHP"])
-            status[0] = 200
+            status[0] = 204  # any 2xx is delivered
             printer_idle.main()  # the undelivered state goes out again
             printer_idle.main()  # delivered and unchanged: nothing to send
             self.assertEqual(sent, ["HP", "MyHP"] * 2)

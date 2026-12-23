@@ -12,7 +12,7 @@ Versions up to 0.3.5 are upstream's, see
 
 - A `CUPS_ADMIN_PASSWORD` containing a space no longer crashes the start; a non-ASCII one now
   says why it aborts. An admin user name that merely matched part of `/etc/shadow` is created.
-- The admin password is no longer written to the container log.
+- The admin password is no longer written to the container log (except with `CUPS_ENV_DEBUG=yes`).
 - `docker stop` shuts cupsd down cleanly instead of killing it after 10s.
 - A failed `cupsctl` or `lpadmin` step no longer runs the opposite setting or skips the rest.
 - AirPrint services are published at start, and a raw queue no longer breaks generating them.

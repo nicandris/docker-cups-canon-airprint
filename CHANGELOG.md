@@ -8,6 +8,11 @@ as does the weekly rebuild for Debian security fixes.
 Versions up to 0.3.5 are upstream's, see
 [tigattack/docker-cups-canon-airprint](https://github.com/tigattack/docker-cups-canon-airprint/tags).
 
+## 0.4.2
+
+- The printer idle check only runs when `PRINTER_IDLE_WEBHOOK_URL` is set. Without it, a Python
+  process started every minute just to find it had nowhere to report to.
+
 ## 0.4.1
 
 - A `CUPS_ADMIN_PASSWORD` containing a space no longer crashes the start; a non-ASCII one now

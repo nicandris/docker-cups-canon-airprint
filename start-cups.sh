@@ -106,10 +106,11 @@ done
 ) &
 sleep 1
 
-# start printer idle check script
-echo -e "\n-->  Launching printer idle check script..."
-/opt/power_scripts/printer_idle_check.sh &
-sleep 1
+# start printer idle check script: all it does is call the webhook
+if [ -n "${PRINTER_IDLE_WEBHOOK_URL}" ]; then
+  echo -e "\n-->  Launching printer idle check script..."
+  /opt/power_scripts/printer_idle_check.sh &
+fi
 
 echo -e "\n-->  Configuring tea4cups..."
 TEA4CUPS_DEBUG=${TEA4CUPS_DEBUG:-"no"}
